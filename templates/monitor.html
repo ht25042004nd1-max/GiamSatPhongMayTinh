@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}Giám sát trực tiếp — VIU Lab Monitor{% endblock %}
+{% block header_title %}Giám sát trực tiếp{% endblock %}
+{% block title_sub %}Live Monitor{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Cột trái: Live Video Stream -->
+    <div class="col-md-9">
+        <div class="card card-outline card-navy">
+            <div class="card-header d-flex p-0">
+                <h3 class="card-title p-3 font-weight-bold">
+                    <i class="fas fa-video text-navy mr-1"></i> Live Stream Camera
+                </h3>
+                <div class="ml-auto p-2 d-flex align-items-center">
+                    <div class="badge badge-success mr-2" id="ov-status-badge">● ONLINE</div>
+                    <span class="text-sm text-muted mr-3" id="ov-time">--:--:--</span>
+                </div>
+            </div>
+            <!-- Video Container -->
+            <div class="card-body p-0 text-center bg-dark" style="position: relative; overflow: hidden;">
+                <img id="video-stream"
+                     src="{{ url_for('main.video_feed') }}"
+                     alt="Camera stream"
+                     class="img-fluid"
+                     style="max-height: 550px; object-fit: contain; width: 100%;">
+            </div>
+            <div class="card-footer text-muted text-sm d-flex justify-content-between">
+                <span id="ov-source">Nguồn: Webcam #0</span>
+                <span id="ov-fps">-- fps</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cột phải: Control & AI Details -->
+    <div class="col-md-3">
+        <!-- Trạng thái nguồn video -->
+        <div class="card card-outline card-primary">
+            <div class="card-header">
+                <h3 class="card-title font-weight-bold">
+                    <i class="fas fa-broadcast-tower text-primary mr-1"></i> Trạng thái
+                </h3>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm m-0">
+                    <tbody>
+                        <tr>
+                            <td class="font-weight-bold">Nguồn video:</td>
+                            <td id="info-source" class="text-right">--</td>
+                        </tr>
+                        <tr>
+                            <td class="font-weight-bold">Tốc độ khung hình:</td>
+                            <td id="info-fps" class="text-right text-success font-weight-bold">-- fps</td>
+                        </tr>
+                        <tr>
+                            <td class="font-weight-bold">Cập nhật lúc:</td>
+                            <td id="info-time" class="text-right text-muted" style="font-size: 0.8rem;">--</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- AI Details -->
+        <div class="card card-outline card-navy">
+            <div class="card-header">
+                <h3 class="card-title font-weight-bold">
+                    <i class="fas fa-brain text-navy mr-1"></i> AI Pose Detection
+                </h3>
+            </div>
+            <div class="card-body text-center p-3">
+                <div id="pose-icon" class="mb-2" style="font-size: 3rem;">⏳</div>
+                <h4 id="pose-label" class="font-weight-bold text-navy">Khởi động...</h4>
+                <p id="pose-conf" class="text-muted text-sm mb-3">Confidence: --%</p>
+
+                <table class="table table-sm table-striped m-0 text-left">
+                    <tbody>
+                        <tr>
+                            <td>Phát hiện người:</td>
+                            <td id="ai-detected" class="text-right font-weight-bold">--</td>
+                        </tr>
+                        <tr>
+                            <td>Engine nhận diện:</td>
+                            <td id="ai-engine" class="text-right text-success">--</td>
+                        </tr>
+                        <tr>
+                            <td>Làm mượt:</td>
+                            <td class="text-right">5 frames</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Cảnh báo nhanh -->
+        <div class="card card-outline card-danger">
+            <div class="card-header">
+                <h3 class="card-title font-weight-bold">
+                    <i class="fas fa-bell text-danger mr-1"></i> Cảnh báo gần đây
+                </h3>
+            </div>
+            <div class="card-body p-2" id="recent-alerts-list">
+                <div class="text-center text-muted text-sm p-3">
+                    <i class="fas fa-check-circle text-success fa-2x mb-2"></i><br>
+                    Không có cảnh báo mới
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const POSE_MAP = {
+        'Dung':            { label: 'Đứng',            icon: '🧍', color: '#28a745' },
+        'Ngoi':            { label: 'Ngồi',            icon: '🪑', color: '#17a2b8' },
+        'Cui nguoi':       { label: 'Cúi người',       icon: '🙇', color: '#ffc107' },
+        'Quy':             { label: 'Quỳ',             icon: '🧎', color: '#dc3545' },
+        'Khong phat hien': { label: 'Không có người',  icon: '🚫', color: '#6c757d' },
+        'AI off':          { label: 'AI đã tắt',       icon: '⭕', color: '#6c757d' },
+    };
+
+    function updateMonitor() {
+        $.ajax({
+            url: '/camera_status',
+            method: 'GET',
+            success: function(d) {
+                const online = d.is_online;
+
+                // Update Status Badge
+                var statusBadge = $('#ov-status-badge');
+                if (online) {
+                    statusBadge.attr('class', 'badge badge-success').text('● ONLINE');
+                } else {
+                    statusBadge.attr('class', 'badge badge-danger').text('● OFFLINE');
+                }
+
+                $('#ov-source').text('Nguồn: ' + d.source_name);
+                $('#ov-fps').text(d.fps + ' fps');
+                $('#ov-time').text(d.timestamp ? d.timestamp.split(' ')[1] : '--:--:--');
+
+                // Info card update
+                $('#info-source').text(d.source_name);
+                $('#info-fps').text(d.fps);
+                $('#info-time').text(d.timestamp || '--');
+
+                // AI update
+                if (d.pose) {
+                    const poseKey = d.pose.pose;
+                    const info = POSE_MAP[poseKey] || { label: poseKey, icon: '❓', color: '#6c757d' };
+
+                    $('#pose-icon').text(info.icon);
+                    $('#pose-label').text(info.label).css('color', info.color);
+                    $('#pose-conf').text('Confidence: ' + (d.pose.is_detected ? d.pose.confidence + '%' : '--%'));
+
+                    $('#ai-detected').text(d.pose.is_detected ? 'Có người' : 'Không có người');
+                    if (d.pose.is_detected) {
+                        $('#ai-detected').addClass('text-success').removeClass('text-danger');
+                    } else {
+                        $('#ai-detected').addClass('text-danger').removeClass('text-success');
+                    }
+                }
+
+                $('#ai-engine').text(d.pose_enabled ? 'MediaPipe Pose' : 'Đã tắt');
+            }
+        });
+
+        // Load 3 cảnh báo mới nhất
+        $.ajax({
+            url: '/api/roi/events?limit=3',
+            method: 'GET',
+            success: function(events) {
+                var listContainer = $('#recent-alerts-list');
+                if (events && events.length > 0) {
+                    listContainer.empty();
+                    events.forEach(function(ev) {
+                        var levelBadge = '';
+                        if (ev.level === 'high') {
+                            levelBadge = '<span class="badge badge-danger">Cao</span>';
+                        } else if (ev.level === 'medium') {
+                            levelBadge = '<span class="badge badge-warning">T.Bình</span>';
+                        } else {
+                            levelBadge = '<span class="badge badge-info">Thấp</span>';
+                        }
+
+                        var statusBadge = '';
+                        if (ev.status === 'pending') {
+                            statusBadge = '<span class="badge badge-danger">Chờ duyệt</span>';
+                        } else if (ev.status === 'confirmed') {
+                            statusBadge = '<span class="badge badge-success">Đã duyệt</span>';
+                        } else {
+                            statusBadge = '<span class="badge badge-secondary">Bỏ qua</span>';
+                        }
+
+                        listContainer.append(
+                            '<div class="p-2 border-bottom">' +
+                            '  <div class="d-flex justify-content-between text-xs">' +
+                            '    <strong>ROI: ' + ev.roi_name + '</strong>' +
+                            '    <span class="text-muted">' + (ev.started_at ? ev.started_at.split(' ')[1] : '') + '</span>' +
+                            '  </div>' +
+                            '  <div class="text-sm my-1">Tư thế: ' + ev.pose_label + ' (' + Math.round(ev.confidence_score) + '%)</div>' +
+                            '  <div class="d-flex justify-content-between">' +
+                            '    ' + levelBadge +
+                            '    ' + statusBadge +
+                            '  </div>' +
+                            '</div>'
+                        );
+                    });
+                } else {
+                    listContainer.html(
+                        '<div class="text-center text-muted text-sm p-3">' +
+                        '  <i class="fas fa-check-circle text-success fa-2x mb-2"></i><br>' +
+                        '  Không có cảnh báo mới' +
+                        '</div>'
+                    );
+                }
+            }
+        });
+    }
+
+    $(document).ready(function() {
+        updateMonitor();
+        setInterval(updateMonitor, 1000);
+    });
+</script>
+{% endblock %}

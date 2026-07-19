@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Báo cáo — Lab Monitor{% endblock %}
+{% block header_title %}Xuất báo cáo PDF{% endblock %}
+{% block title_sub %}Export Reports{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <!-- FORM TẠO BÁO CÁO -->
+        <div class="card card-primary card-outline shadow">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="fas fa-file-pdf text-danger mr-1"></i> Tạo báo cáo PDF
+                </h3>
+            </div>
+            
+            <div class="card-body">
+                <div class="form-group">
+                    <label>Chọn khoảng thời gian báo cáo</label>
+                    <div class="d-flex justify-content-between text-center mb-3">
+                        <div class="border rounded p-2 flex-fill mr-1 range-card cursor-pointer active-range" id="range-day" onclick="selectRange('day')">
+                            <i class="fas fa-sun text-warning mb-1" style="font-size: 1.5rem;"></i><br>
+                            <small class="font-weight-bold">Hôm nay</small>
+                        </div>
+                        <div class="border rounded p-2 flex-fill mx-1 range-card cursor-pointer" id="range-week" onclick="selectRange('week')">
+                            <i class="fas fa-calendar-week text-primary mb-1" style="font-size: 1.5rem;"></i><br>
+                            <small class="font-weight-bold">Tuần này</small>
+                        </div>
+                        <div class="border rounded p-2 flex-fill mx-1 range-card cursor-pointer" id="range-month" onclick="selectRange('month')">
+                            <i class="fas fa-calendar-alt text-info mb-1" style="font-size: 1.5rem;"></i><br>
+                            <small class="font-weight-bold">Tháng này</small>
+                        </div>
+                        <div class="border rounded p-2 flex-fill ml-1 range-card cursor-pointer" id="range-custom" onclick="selectRange('custom')">
+                            <i class="fas fa-cogs text-secondary mb-1" style="font-size: 1.5rem;"></i><br>
+                            <small class="font-weight-bold">Tùy chọn</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Date Inputs (Chỉ hiện khi chọn custom) -->
+                <div class="form-group" id="custom-dates-wrap" style="display: none;">
+                    <label>Khoảng ngày tùy chỉnh</label>
+                    <div class="row">
+                        <div class="col-6">
+                            <label class="text-muted" style="font-size: 0.8rem;">TỪ NGÀY</label>
+                            <input type="date" id="report-start" class="form-control">
+                        </div>
+                        <div class="col-6">
+                            <label class="text-muted" style="font-size: 0.8rem;">ĐẾN NGÀY</label>
+                            <input type="date" id="report-end" class="form-control">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Button Tạo Báo cáo -->
+                <button class="btn btn-primary btn-block btn-lg mt-4" onclick="downloadReport()">
+                    <i class="fas fa-download mr-1"></i> Tải xuống báo cáo PDF
+                </button>
+            </div>
+        </div>
+        <!-- /.card -->
+
+        <!-- THÔNG TIN BÁO CÁO -->
+        <div class="card card-info card-outline shadow">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="fas fa-info-circle text-info mr-1"></i> Thông tin PDF
+                </h3>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0 text-muted" style="font-size: 0.9rem;">
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success mr-2"></i> 
+                        Báo cáo PDF được sinh tự động bao gồm: Tiêu đề trường/khoa, mốc thời gian, tổng số ca vi phạm, tỷ lệ phân bố tư thế và bảng chi tiết các cảnh báo.
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-camera text-info mr-2"></i> 
+                        <b>Đính kèm ảnh minh chứng:</b> PDF sẽ tự động trích xuất ảnh chụp từ Camera lúc vi phạm đối với các sự kiện có mức độ nghiêm trọng (Cao & Trung bình).
+                    </li>
+                    <li>
+                        <i class="fas fa-print text-primary mr-2"></i> 
+                        Báo cáo có định dạng chuẩn khổ giấy Letter/A4, thuận tiện cho việc in ấn hoặc lưu trữ nội bộ phòng thực hành CNTT.
+                    </li>
+                </ul>
+            </div>
+        </div>
+        <!-- /.card -->
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cursor-pointer { cursor: pointer; transition: all 0.2s; }
+    .cursor-pointer:hover { background-color: #f8f9fa; }
+    .active-range { background-color: #e9ecef; border-color: #007bff !important; box-shadow: 0 0 5px rgba(0,123,255,.25); }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let selectedRange = 'day';
+
+// Set default active on load
+document.getElementById('range-day').classList.add('active-range');
+
+function selectRange(range) {
+    selectedRange = range;
+    
+    // Xóa active class từ tất cả các thẻ
+    document.querySelectorAll('.range-card').forEach(c => {
+        c.classList.remove('active-range');
+        c.classList.remove('border-primary');
+    });
+    
+    // Thêm active class cho thẻ được chọn
+    const activeCard = document.getElementById(`range-${range}`);
+    activeCard.classList.add('active-range');
+    activeCard.classList.add('border-primary');
+
+    const customWrap = document.getElementById('custom-dates-wrap');
+    if (range === 'custom') {
+        customWrap.style.display = 'block';
+        // Mặc định 7 ngày trước đến hôm nay
+        const end = new Date();
+        const start = new Date();
+        start.setDate(start.getDate() - 7);
+        document.getElementById('report-start').value = start.toISOString().split('T')[0];
+        document.getElementById('report-end').value = end.toISOString().split('T')[0];
+    } else {
+        customWrap.style.display = 'none';
+    }
+}
+
+function downloadReport() {
+    let url = `/api/reports/export?range=${selectedRange}`;
+    
+    if (selectedRange === 'custom') {
+        const start = document.getElementById('report-start').value;
+        const end = document.getElementById('report-end').value;
+        if (!start || !end) {
+            alert("Vui lòng chọn đầy đủ ngày bắt đầu và ngày kết thúc!");
+            return;
+        }
+        url += `&start_date=${start}&end_date=${end}`;
+    }
+
+    // Chuyển hướng trình duyệt đến API để tự động tải file về
+    window.location.href = url;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+{% block title %}Cấu hình — Lab Monitor{% endblock %}
+{% block header_title %}Cấu hình hệ thống{% endblock %}
+{% block title_sub %}System Settings{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6">
+        <!-- ══ CARD 1: Telegram Bot ══════════════════════════ -->
+        <div class="card card-primary card-outline shadow-sm">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="fab fa-telegram-plane text-primary mr-1"></i> Telegram Bot — Cảnh báo tự động
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="form-group mb-4">
+                    <div class="custom-control custom-switch custom-switch-lg">
+                        <input type="checkbox" class="custom-control-input" id="tg-enabled">
+                        <label class="custom-control-label" for="tg-enabled">Bật gửi cảnh báo qua Telegram</label>
+                    </div>
+                    <small class="form-text text-muted">Khi bật, mỗi sự kiện vi phạm sẽ gửi tin nhắn + ảnh minh chứng.</small>
+                </div>
+
+                <div class="form-group">
+                    <label>Bot Token</label>
+                    <input type="text" id="tg-token" class="form-control text-monospace" placeholder="1234567890:ABCdefGHIjklMNOpqrSTUvwxYZ" autocomplete="new-password">
+                    <small class="form-text text-muted">Lấy từ <a href="https://t.me/BotFather" target="_blank">@BotFather</a> → /newbot → copy token. Để trống nếu không muốn đổi.</small>
+                </div>
+
+                <div class="form-group">
+                    <label>Chat ID</label>
+                    <input type="text" id="tg-chat-id" class="form-control text-monospace" placeholder="123456789 hoặc -100123456789 (group)">
+                    <small class="form-text text-muted">Cá nhân: gửi tin cho <a href="https://t.me/userinfobot" target="_blank">@userinfobot</a>. Group: lấy ID từ URL hoặc @userinfobot.</small>
+                </div>
+            </div>
+            <div class="card-footer">
+                <button class="btn btn-outline-success" onclick="testTelegram()" id="btn-test">
+                    <i class="fas fa-paper-plane mr-1"></i> Gửi tin nhắn test Telegram
+                </button>
+                <div class="mt-2 text-sm" id="tg-status" style="display: none;"></div>
+            </div>
+        </div>
+        <!-- /.card -->
+
+        <!-- ══ CARD 2: Khung giờ hoạt động ══════════════════ -->
+        <div class="card card-warning card-outline shadow-sm">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="far fa-clock text-warning mr-1"></i> Khung giờ gửi cảnh báo
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label>Chỉ gửi cảnh báo trong khoảng thời gian</label>
+                    <div class="input-group mb-2" style="max-width: 300px;">
+                        <input type="number" id="hour-from" class="form-control text-center font-weight-bold" min="0" max="23" value="7" oninput="previewSchedule()">
+                        <div class="input-group-append input-group-prepend">
+                            <span class="input-group-text">giờ đến</span>
+                        </div>
+                        <input type="number" id="hour-to" class="form-control text-center font-weight-bold" min="0" max="23" value="17" oninput="previewSchedule()">
+                        <div class="input-group-append">
+                            <span class="input-group-text">giờ</span>
+                        </div>
+                    </div>
+                    <div class="badge badge-info p-2 mb-2" id="schedule-preview" style="font-size: 14px;">07:00 – 17:59</div>
+                    <small class="form-text text-muted">Ví dụ: 7–17 → chỉ gửi trong giờ học. Đặt 0–23 để gửi cả ngày.</small>
+                </div>
+                
+                <div class="alert alert-light border" id="schedule-status">
+                    <i class="fas fa-spinner fa-spin mr-1"></i> Đang kiểm tra...
+                </div>
+            </div>
+        </div>
+        <!-- /.card -->
+    </div>
+    
+    <div class="col-md-6">
+        <!-- ══ CARD 3: Cấu hình IoT ════════════════════════ -->
+        <div class="card card-danger card-outline shadow-sm">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="fas fa-microchip text-danger mr-1"></i> Tích hợp thiết bị IoT (ESP32)
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="form-group mb-4">
+                    <div class="custom-control custom-switch custom-switch-lg">
+                        <input type="checkbox" class="custom-control-input" id="iot-enabled">
+                        <label class="custom-control-label" for="iot-enabled">Bật điều khiển thiết bị IoT ngoại vi</label>
+                    </div>
+                    <small class="form-text text-muted">Khi có cảnh báo mới, tự động gửi lệnh bật còi/đèn/relay tới ESP32.</small>
+                </div>
+
+                <div class="form-group">
+                    <label>Địa chỉ IP hoặc URL của ESP32</label>
+                    <input type="text" id="iot-esp32-ip" class="form-control text-monospace" placeholder="http://192.168.1.100 hoặc http://127.0.0.1:5000/mock_esp32">
+                    <small class="form-text text-muted">Địa chỉ nhận lệnh HTTP POST điều khiển của board ESP32.</small>
+                </div>
+
+                <div class="form-group">
+                    <label>Thiết bị đầu ra muốn kích hoạt khi có vi phạm</label>
+                    <input type="text" id="iot-alert-devices" class="form-control text-monospace" placeholder="led,buzzer,relay">
+                    <small class="form-text text-muted">Nhập danh sách cách nhau bởi dấu phẩy. Ví dụ: <code>led,buzzer,relay</code></small>
+                </div>
+
+                <div class="form-group">
+                    <label>Thời gian còi kêu (giây)</label>
+                    <input type="number" id="iot-buzzer-duration" class="form-control" min="1" max="60" value="10">
+                    <small class="form-text text-muted">Thời gian còi (Buzzer) và Đèn (LED) tự động tắt sau khi được kích hoạt (từ 1 đến 60 giây).</small>
+                </div>
+            </div>
+        </div>
+        <!-- /.card -->
+
+        <!-- ══ CARD 4: Trạng thái hệ thống ═════════════════ -->
+        <div class="card card-info card-outline shadow-sm">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="fas fa-network-wired text-info mr-1"></i> Trạng thái kết nối
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-6">
+                        <div class="info-box bg-light mb-0 border">
+                            <span class="info-box-icon"><i class="fab fa-telegram text-primary"></i></span>
+                            <div class="info-box-content">
+                                <span class="info-box-text text-muted text-uppercase" style="font-size: 0.75rem;">Telegram Bot</span>
+                                <span class="info-box-number" id="conn-telegram">
+                                    <i class="fas fa-spinner fa-spin text-muted"></i> Chưa kiểm tra
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="info-box bg-light mb-0 border">
+                            <span class="info-box-icon"><i class="fas fa-camera text-info"></i></span>
+                            <div class="info-box-content">
+                                <span class="info-box-text text-muted text-uppercase" style="font-size: 0.75rem;">Camera / AI</span>
+                                <span class="info-box-number" id="conn-camera">
+                                    <i class="fas fa-spinner fa-spin text-muted"></i> Đang kiểm tra
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- /.card -->
+
+        <!-- Nút lưu cài đặt toàn cục -->
+        <div class="mt-4 text-center">
+            <button class="btn btn-primary btn-lg px-5 shadow-sm" onclick="saveSettings()">
+                <i class="fas fa-save mr-1"></i> Lưu toàn bộ cấu hình
+            </button>
+            <div class="mt-3 text-sm font-weight-bold" id="global-status" style="display: none;"></div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_css %}
+<style>
+/* Custom switch size */
+.custom-switch-lg .custom-control-label::before {
+    height: 1.5rem;
+    width: 2.75rem;
+    border-radius: 2rem;
+}
+.custom-switch-lg .custom-control-label::after {
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 2rem;
+}
+.custom-switch-lg .custom-control-input:checked ~ .custom-control-label::after {
+    transform: translateX(1.25rem);
+}
+.custom-switch-lg .custom-control-label {
+    padding-left: 1.5rem;
+    padding-top: 0.2rem;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+/* ── Load cài đặt hiện tại ── */
+async function loadSettings() {
+    try {
+        const r = await fetch('/api/settings');
+        if (!r.ok) return;
+        const d = await r.json();
+
+        document.getElementById('tg-enabled').checked = d.telegram_enabled;
+        document.getElementById('tg-token').placeholder =
+            d.has_token ? '(token đã lưu — để trống nếu không đổi)' : 'Chưa có token';
+        document.getElementById('tg-chat-id').value = d.telegram_chat_id || '';
+        document.getElementById('hour-from').value  = d.telegram_hour_from;
+        document.getElementById('hour-to').value    = d.telegram_hour_to;
+
+        // Load IoT fields
+        document.getElementById('iot-enabled').checked = d.iot_enabled;
+        document.getElementById('iot-esp32-ip').value = d.iot_esp32_ip || '';
+        document.getElementById('iot-alert-devices').value = d.iot_alert_devices || '';
+        document.getElementById('iot-buzzer-duration').value = d.iot_buzzer_duration || 10;
+
+        previewSchedule();
+    } catch(e) {}
+}
+
+/* ── Lưu cài đặt ── */
+async function saveSettings() {
+    const payload = {
+        telegram_enabled:  document.getElementById('tg-enabled').checked,
+        telegram_chat_id:  document.getElementById('tg-chat-id').value.trim(),
+        telegram_hour_from: parseInt(document.getElementById('hour-from').value),
+        telegram_hour_to:   parseInt(document.getElementById('hour-to').value),
+        
+        // IoT fields
+        iot_enabled:         document.getElementById('iot-enabled').checked,
+        iot_esp32_ip:        document.getElementById('iot-esp32-ip').value.trim(),
+        iot_alert_devices:   document.getElementById('iot-alert-devices').value.trim(),
+        iot_buzzer_duration: parseInt(document.getElementById('iot-buzzer-duration').value)
+    };
+    const tokenVal = document.getElementById('tg-token').value.trim();
+    if (tokenVal) payload.telegram_token = tokenVal;
+
+    showStatus('global-status', 'info', '<i class="fas fa-spinner fa-spin mr-1"></i> Đang lưu...');
+    try {
+        const r = await fetch('/api/settings', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify(payload),
+        });
+        const d = await r.json();
+        if (r.ok) {
+            showStatus('global-status', 'success', '<i class="fas fa-check-circle mr-1"></i> ' + d.message);
+            document.getElementById('tg-token').value = '';  // xóa token khỏi input sau khi lưu
+            await loadSettings();
+            setTimeout(() => {
+                const el = document.getElementById('global-status');
+                if (el) el.style.display = 'none';
+            }, 3000);
+        } else {
+            showStatus('global-status', 'danger', '<i class="fas fa-exclamation-triangle mr-1"></i> ' + (d.error || 'Lỗi không xác định'));
+        }
+    } catch(e) {
+        showStatus('global-status', 'danger', '<i class="fas fa-times-circle mr-1"></i> Lỗi kết nối: ' + e.message);
+    }
+}
+
+/* ── Test Telegram ── */
+async function testTelegram() {
+    const btn = document.getElementById('btn-test');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Đang gửi...';
+    showStatus('tg-status', 'info', '<i class="fas fa-spinner fa-spin mr-1"></i> Đang gửi tin nhắn test...');
+
+    const tokenVal   = document.getElementById('tg-token').value.trim();
+    const chatIdVal  = document.getElementById('tg-chat-id').value.trim();
+
+    try {
+        const r = await fetch('/api/settings/test_telegram', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ token: tokenVal, chat_id: chatIdVal }),
+        });
+        const d = await r.json();
+        if (d.success) {
+            showStatus('tg-status', 'success', '<i class="fas fa-check-circle mr-1"></i> ' + d.message);
+            document.getElementById('conn-telegram').innerHTML = '<span class="text-success"><i class="fas fa-check-circle mr-1"></i> Đã kết nối</span>';
+        } else {
+            showStatus('tg-status', 'danger', '<i class="fas fa-exclamation-triangle mr-1"></i> ' + d.message);
+            document.getElementById('conn-telegram').innerHTML = '<span class="text-danger"><i class="fas fa-times-circle mr-1"></i> ' + d.message + '</span>';
+        }
+    } catch(e) {
+        showStatus('tg-status', 'danger', '<i class="fas fa-times-circle mr-1"></i> Lỗi: ' + e.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-paper-plane mr-1"></i> Gửi tin nhắn test Telegram';
+    }
+}
+
+/* ── Preview khung giờ ── */
+function previewSchedule() {
+    const from = parseInt(document.getElementById('hour-from').value) || 0;
+    const to   = parseInt(document.getElementById('hour-to').value)   || 23;
+    document.getElementById('schedule-preview').textContent =
+        `${String(from).padStart(2,'0')}:00 – ${String(to).padStart(2,'0')}:59`;
+
+    const now = new Date().getHours();
+    let active;
+    if (from <= to) {
+        active = now >= from && now <= to;
+    } else {
+        active = now >= from || now <= to;
+    }
+    const statusEl = document.getElementById('schedule-status');
+    
+    if (active) {
+        statusEl.className = "alert alert-success border mb-0";
+        statusEl.innerHTML = `<i class="fas fa-check-circle mr-1"></i> Hiện tại <b>${String(now).padStart(2,'0')}:xx</b> — đang trong khung giờ hoạt động`;
+    } else {
+        statusEl.className = "alert alert-warning border mb-0";
+        statusEl.innerHTML = `<i class="fas fa-pause-circle mr-1"></i> Hiện tại <b>${String(now).padStart(2,'0')}:xx</b> — ngoài khung giờ (không gửi)`;
+    }
+}
+
+/* ── Cập nhật trạng thái camera ── */
+async function updateCameraStatus() {
+    try {
+        const r = await fetch('/camera_status');
+        const d = await r.json();
+        const el = document.getElementById('conn-camera');
+        if (d.is_online) {
+            el.innerHTML = `<span class="text-success"><i class="fas fa-check-circle mr-1"></i> Online (${d.fps} fps)</span>`;
+        } else {
+            el.innerHTML = '<span class="text-danger"><i class="fas fa-times-circle mr-1"></i> Camera offline</span>';
+        }
+    } catch(e) {}
+}
+
+/* ── Helper: hiện thông báo ── */
+function showStatus(elId, type, msg) {
+    const el = document.getElementById(elId);
+    el.className = `mt-2 text-${type}`;
+    el.innerHTML = msg;
+    el.style.display = 'block';
+}
+
+/* ── Init ── */
+loadSettings();
+updateCameraStatus();
+setInterval(updateCameraStatus, 5000);
+</script>
+{% endblock %}
